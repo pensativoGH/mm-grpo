@@ -1,0 +1,32 @@
+# Default deny: only keep source/config files for the standalone repo.
+*
+
+# Git metadata and docs.
+!.gitignore
+!README.md
+!requirements.txt
+
+# Source code.
+!scripts/
+!scripts/**
+
+# Checked-in configs.
+!configs/
+!configs/**
+
+# Never commit local environments, secrets, datasets, models, or logs.
+.env
+.env.*
+.venv/
+venv/
+env/
+data/
+runs/
+test_run/
+*.log
+*.pt
+*.bin
+*.safetensors
+*.ckpt
+*.tar
+*.zip
