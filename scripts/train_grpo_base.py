@@ -39,7 +39,12 @@ from transformers import (
 
 from data import RoboVQAExample, build_messages, load_robovqa_examples
 from frame_cache import load_frames
-from parsing import ParsedOutput, maybe_enable_thinking_kwargs, parse_model_output, qa_reward
+from parsing import (
+    ParsedOutput,
+    maybe_enable_thinking_kwargs,
+    parse_model_output,
+    weighted_qa_reward,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -194,17 +199,17 @@ def _load_checkpoint_state(ckpt_dir: Path) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Log-prob computation (from train_grpo_reason1.py)
+# Log-prob computation
 # ---------------------------------------------------------------------------
 
-def logp_from_generated_ids(
-    model: Any, *, processor: Any, prefix_text: str, full_text: str,
-    images: list[Image.Image], max_length: int,
-) -> torch.Tensor:
-    """Compute sum log-prob over completion tokens (after prefix_text boundary).
-
-    Returns scalar tensor (with grad if model has grad enabled).
-    """
+def generated_token_logps(
+    model: Any,
+    *,
+    processor: Any,
+    prefix_text: str,
+    full_text: str,
+    images: list[Image.Image],
+) -> tuple[torch.Tensor, torch.Tensor]:
     boundary_inputs = processor(
         text=[prefix_text], images=images, return_tensors="pt",
         padding=True, truncation=False,
@@ -238,8 +243,37 @@ def logp_from_generated_ids(
 
     start = max(0, boundary_len - 1)
     if start >= logp.shape[1]:
-        return torch.zeros((), device=device, dtype=logp.dtype)
-    return logp[:, start:].sum()
+        empty = torch.zeros((1, 0), device=device, dtype=logp.dtype)
+        return empty, empty
+    return logp[:, start:], shift_mask[:, start:].to(logp.dtype)
+
+
+def logp_from_generated_ids(
+    model: Any,
+    *,
+    processor: Any,
+    prefix_text: str,
+    full_text: str,
+    images: list[Image.Image],
+) -> torch.Tensor:
+    """Compute sum log-prob over completion tokens (after prefix_text boundary)."""
+    token_logp, token_mask = generated_token_logps(
+        model,
+        processor=processor,
+        prefix_text=prefix_text,
+        full_text=full_text,
+        images=images,
+    )
+    if token_logp.numel() == 0:
+        return torch.zeros((), device=next(model.parameters()).device, dtype=torch.float32)
+    return (token_logp * token_mask).sum()
+
+
+def completion_token_count(tokenizer: Any, text: str) -> int:
+    txt = str(text or "")
+    if not txt:
+        return 0
+    return int(len(tokenizer.encode(txt, add_special_tokens=False)))
 
 
 # ---------------------------------------------------------------------------
@@ -251,6 +285,7 @@ def generate_rollouts(
     model: Any, *, tokenizer: Any, processor: Any,
     messages: list[dict[str, Any]], frames: list[Image.Image],
     n_rollouts: int, max_new_tokens: int,
+    min_new_tokens: int,
     temperature: float, top_p: float, top_k: int,
     rollout_batch_size: int,
     enable_thinking: bool,
@@ -278,16 +313,24 @@ def generate_rollouts(
                 k: v.repeat((bsz,) + (1,) * (v.dim() - 1))
                 for k, v in inputs.items()
             }
+            do_sample = float(temperature) > 0.0
             out = model.generate(
                 **batched_inputs,
                 max_new_tokens=int(max_new_tokens),
-                do_sample=True,
-                temperature=float(temperature),
-                top_p=float(top_p),
-                top_k=int(top_k),
+                min_new_tokens=int(min_new_tokens),
+                do_sample=do_sample,
                 return_dict_in_generate=True,
                 output_scores=False,
                 use_cache=True,
+                **(
+                    {
+                        "temperature": float(temperature),
+                        "top_p": float(top_p),
+                        "top_k": int(top_k),
+                    }
+                    if do_sample
+                    else {}
+                ),
             )
             gen = out.sequences[:, prompt_len:]
             decoded = tokenizer.batch_decode(gen, skip_special_tokens=True)
@@ -307,7 +350,7 @@ def eval_examples(
     examples: list[RoboVQAExample], *,
     model: Any, tokenizer: Any, processor: Any,
     fps: int, max_frames: int, enable_thinking: bool,
-    max_new_tokens: int, temperature: float, top_p: float, top_k: int,
+    max_new_tokens: int, min_new_tokens: int, temperature: float, top_p: float, top_k: int,
     seed: int,
     prompt_style: str,
     frame_cache_root: str | None = None,
@@ -332,11 +375,21 @@ def eval_examples(
 
         toggled_gc = _disable_gc_for_generation(model)
         try:
+            do_sample = float(temperature) > 0.0
             out = model.generate(
                 **inputs, max_new_tokens=int(max_new_tokens),
-                do_sample=True, temperature=float(temperature),
-                top_p=float(top_p), top_k=int(top_k),
+                min_new_tokens=int(min_new_tokens),
+                do_sample=do_sample,
                 return_dict_in_generate=True, output_scores=False, use_cache=True,
+                **(
+                    {
+                        "temperature": float(temperature),
+                        "top_p": float(top_p),
+                        "top_k": int(top_k),
+                    }
+                    if do_sample
+                    else {}
+                ),
             )
         finally:
             _restore_gc_after_generation(toggled_gc)
@@ -431,19 +484,23 @@ def main() -> int:
     rollout_batch_size = int(cfg.get("rollout_batch_size", 1))
     beta_kl = float(cfg.get("beta_kl", 0.01))
     max_completion_length = int(cfg.get("max_completion_length", 64))
-    max_prompt_length = int(cfg.get("max_prompt_length", 4096))
+    min_completion_length = int(cfg.get("min_new_tokens", 0))
     temperature = float(cfg.get("temperature", 0.6))
     top_p = float(cfg.get("top_p", 0.95))
     top_k = int(cfg.get("top_k", 20))
     lr = float(cfg.get("learning_rate", 1e-4))
+    adv_clip = float(cfg.get("adv_clip", 0.0))
     warmup_ratio = float(cfg.get("warmup_ratio", 0.03))
     lr_scheduler_type = str(cfg.get("lr_scheduler_type", "cosine"))
     num_epochs = int(cfg.get("num_train_epochs", 4))
     print_every = int(cfg.get("print_every", 5))
     eval_n = int(cfg.get("eval_n", 13))
     checkpoint_every_steps = int(cfg.get("checkpoint_every_steps", 30))
+    save_trace_every_steps = int(cfg.get("save_trace_every_steps", 0))
     prompt_style = str(cfg.get("prompt_style", "robovqa_06a"))
+    reward_cfg = dict(cfg.get("reward", {}))
     frame_cache_root = str(args.frame_cache_root or "").strip() or None
+    fail_fast_on_invalid_rollout = bool(cfg.get("fail_fast_on_invalid_rollout", False))
 
     # Derived schedule values
     steps_per_epoch = math.ceil(len(train_ex) / grad_accum)
@@ -513,9 +570,6 @@ def main() -> int:
 
     policy, optimizer, scheduler = accelerator.prepare(policy, optimizer, scheduler)
 
-    # Combine max_length for logprob computation
-    max_length = max_prompt_length + max_completion_length
-
     reward_hist: list[float] = []
     step_times: list[float] = []
     resume_state: dict[str, Any] | None = None
@@ -564,7 +618,12 @@ def main() -> int:
             optimizer.zero_grad(set_to_none=True)
             loss_total = torch.zeros((), device=accelerator.device, dtype=torch.float32)
             micro_rewards: list[float] = []
+            micro_answer_rewards: list[float] = []
+            micro_format_rewards: list[float] = []
+            micro_length_rewards: list[float] = []
             micro_parsed: list[ParsedOutput] = []
+            step_trace_rows: list[dict[str, Any]] = []
+            skipped_invalid_rollouts_total = 0
 
             for micro in range(grad_accum):
                 idx = epoch_step * grad_accum + micro
@@ -588,6 +647,7 @@ def main() -> int:
                     policy, tokenizer=tokenizer, processor=processor,
                     messages=msgs, frames=frames,
                     n_rollouts=num_generations, max_new_tokens=max_completion_length,
+                    min_new_tokens=min_completion_length,
                     temperature=temperature, top_p=top_p, top_k=top_k,
                     rollout_batch_size=rollout_batch_size,
                     enable_thinking=enable_thinking,
@@ -603,44 +663,109 @@ def main() -> int:
 
                 # --- Parse & compute rewards/advantages ---
                 parsed_group = [parse_model_output(r) for r in raws]
-                rewards_group = [qa_reward(ex.answer_letter, p) for p in parsed_group]
+                raw_token_counts = [completion_token_count(tokenizer, r) for r in raws]
+                reward_breakdowns = [
+                    weighted_qa_reward(
+                        ex.answer_letter,
+                        p,
+                        reward_cfg,
+                        completion_token_count=tok_count,
+                    )
+                    for p, tok_count in zip(parsed_group, raw_token_counts)
+                ]
+                rewards_group = [rb.total for rb in reward_breakdowns]
                 mean_r = sum(rewards_group) / len(rewards_group)
                 adv_group = [r - mean_r for r in rewards_group]
 
                 micro_rewards.extend(rewards_group)
+                micro_answer_rewards.extend(rb.answer for rb in reward_breakdowns)
+                micro_format_rewards.extend(rb.format for rb in reward_breakdowns)
+                micro_length_rewards.extend(rb.length for rb in reward_breakdowns)
                 micro_parsed.extend(parsed_group)
+                if accelerator.is_main_process and save_trace_every_steps > 0 and step % save_trace_every_steps == 0:
+                    for rollout_idx, (raw_text, parsed, rb, reward, adv, tok_count) in enumerate(
+                        zip(raws, parsed_group, reward_breakdowns, rewards_group, adv_group, raw_token_counts)
+                    ):
+                        step_trace_rows.append({
+                            "step": step,
+                            "epoch": epoch + 1,
+                            "example_id": ex.id,
+                            "question_text": ex.question_text,
+                            "gt_answer": ex.answer_letter,
+                            "rollout_idx": rollout_idx,
+                            "pred_answer": parsed.pred_answer,
+                            "parse_ok": parsed.parse_ok,
+                            "format_ok": parsed.format_ok,
+                            "answer_reward": rb.answer,
+                            "format_reward": rb.format,
+                            "length_reward": rb.length,
+                            "total_reward": reward,
+                            "advantage": adv,
+                            "raw_token_count": tok_count,
+                            "raw_text": raw_text,
+                            "thinking_text": parsed.thinking_text,
+                            "final_text": parsed.final_text,
+                        })
 
                 # --- Compute GRPO loss over rollouts ---
-                rollout_losses: list[torch.Tensor] = []
+                loss_sum_detached = torch.zeros((), device=next(policy.parameters()).device)
+                rollout_count = 0
                 for i, (raw_text, parsed, adv) in enumerate(zip(raws, parsed_group, adv_group)):
                     full_text = prefix + raw_text
 
                     # Policy log-prob (with grad)
-                    lp_pol = logp_from_generated_ids(
+                    lp_pol_tokens, response_mask = generated_token_logps(
                         policy, processor=processor, prefix_text=prefix,
-                        full_text=full_text, images=frames, max_length=max_length,
+                        full_text=full_text, images=frames,
                     )
+                    lp_pol = (lp_pol_tokens * response_mask).sum()
+                    if (lp_pol_tokens.numel() == 0) or (float(response_mask.sum().item()) <= 0.0) or (
+                        not bool(getattr(lp_pol, "requires_grad", False))
+                    ):
+                        skipped_invalid_rollouts_total += 1
+                        if fail_fast_on_invalid_rollout:
+                            raise RuntimeError(
+                                f"Invalid rollout detected at step={step} epoch={epoch + 1} "
+                                f"example_id={ex.id} rollout_idx={i}"
+                            )
+                        continue
+
+                    token_count = response_mask.sum().clamp_min(1.0)
+                    lp_pol_mean = lp_pol / token_count
 
                     # Ref log-prob (disable adapters, no grad)
                     if beta_kl > 0:
                         with torch.no_grad():
                             accelerator.unwrap_model(policy).disable_adapter_layers()
-                            lp_ref = logp_from_generated_ids(
-                                policy, processor=processor, prefix_text=prefix,
-                                full_text=full_text, images=frames, max_length=max_length,
-                            )
-                            accelerator.unwrap_model(policy).enable_adapter_layers()
-                        kl = lp_pol - lp_ref
+                            try:
+                                lp_ref_tokens, _ = generated_token_logps(
+                                    policy, processor=processor, prefix_text=prefix,
+                                    full_text=full_text, images=frames,
+                                )
+                            finally:
+                                accelerator.unwrap_model(policy).enable_adapter_layers()
+                        ref_minus_pol = lp_ref_tokens - lp_pol_tokens
+                        kl_tokens = torch.exp(ref_minus_pol) - ref_minus_pol - 1.0
+                        kl = (kl_tokens * response_mask).sum()
+                        kl_mean = kl / token_count
                     else:
                         kl = torch.zeros_like(lp_pol)
+                        kl_mean = kl
 
-                    adv_t = torch.tensor(adv, device=lp_pol.device, dtype=lp_pol.dtype).detach()
-                    loss_i = -(adv_t * lp_pol) + beta_kl * kl
-                    rollout_losses.append(loss_i)
+                    adv_eff = float(adv)
+                    if adv_clip > 0:
+                        adv_eff = max(-adv_clip, min(adv_clip, adv_eff))
+                    adv_t = torch.tensor(adv_eff, device=lp_pol.device, dtype=lp_pol.dtype).detach()
+                    loss_i = -(adv_t * lp_pol_mean) + beta_kl * kl_mean
+                    denom = float(max(1, len(raws)) * max(1, grad_accum))
+                    accelerator.backward(loss_i / denom)
+                    loss_sum_detached = loss_sum_detached + loss_i.detach()
+                    rollout_count += 1
 
-                # Average over rollouts and scale by grad_accum
-                micro_loss = torch.stack(rollout_losses).mean() / float(grad_accum)
-                accelerator.backward(micro_loss)
+                if rollout_count > 0:
+                    micro_loss = (loss_sum_detached / float(rollout_count)) / float(max(1, grad_accum))
+                else:
+                    micro_loss = torch.zeros((), device=loss_sum_detached.device)
                 loss_total = loss_total + micro_loss.detach()
 
             # Optimizer step
@@ -662,6 +787,15 @@ def main() -> int:
                 parse_ok_rate = sum(1.0 for p in micro_parsed if p.parse_ok) / len(micro_parsed)
             else:
                 reward_mean = reward_std = parse_ok_rate = 0.0
+            answer_reward_mean = (
+                sum(micro_answer_rewards) / len(micro_answer_rewards) if micro_answer_rewards else 0.0
+            )
+            format_reward_mean = (
+                sum(micro_format_rewards) / len(micro_format_rewards) if micro_format_rewards else 0.0
+            )
+            length_reward_mean = (
+                sum(micro_length_rewards) / len(micro_length_rewards) if micro_length_rewards else 0.0
+            )
 
             reward_hist.append(reward_mean)
             if len(reward_hist) > 50:
@@ -680,6 +814,9 @@ def main() -> int:
                     "epoch": epoch + 1,
                     "loss": float(loss_total.item()),
                     "reward_mean": reward_mean,
+                    "answer_reward_mean": answer_reward_mean,
+                    "format_reward_mean": format_reward_mean,
+                    "length_reward_mean": length_reward_mean,
                     "reward_std": reward_std,
                     "reward_roll_mean": roll_mean,
                     "parse_ok_rate": parse_ok_rate,
@@ -688,6 +825,7 @@ def main() -> int:
                     "eta_min": eta_min,
                     "n_micro": min(grad_accum, len(train_ex) - epoch_step * grad_accum),
                     "n_rollouts_total": len(micro_rewards),
+                    "skipped_invalid_rollouts": int(skipped_invalid_rollouts_total),
                 })
 
                 if print_every > 0 and step % print_every == 0:
@@ -695,10 +833,20 @@ def main() -> int:
                     print(
                         f"[step {step}/{max_steps} epoch {epoch+1} eta {eta_min:.1f}m] "
                         f"loss={float(loss_total.item()):.4f} "
-                        f"R={reward_mean:.3f}±{reward_std:.3f} roll={roll_mean:.3f} "
+                        f"R={reward_mean:.3f} ans={answer_reward_mean:.3f} fmt={format_reward_mean:.3f} len={length_reward_mean:.3f} "
+                        f"std={reward_std:.3f} roll={roll_mean:.3f} "
                         f"parse={parse_ok_rate:.2f} lr={current_lr:.2e} pred0={pred0}",
                         flush=True,
                     )
+                if step_trace_rows:
+                    trace_dir = out_dir / "traces"
+                    trace_dir.mkdir(parents=True, exist_ok=True)
+                    trace_fp = trace_dir / f"step{step}.jsonl"
+                    with trace_fp.open("w", encoding="utf-8") as f:
+                        for row in step_trace_rows:
+                            f.write(json.dumps(row) + "\n")
+                    log_metric({"type": "trace_save", "step": step, "epoch": epoch + 1, "path": str(trace_fp)})
+                    print(f"  Saved traces: {trace_fp}", flush=True)
 
             # --- Mid-epoch checkpointing ---
             if (
@@ -742,6 +890,7 @@ def main() -> int:
                     val_ex[:eval_n], model=policy, tokenizer=tokenizer, processor=processor,
                     fps=fps, max_frames=max_frames, enable_thinking=enable_thinking,
                     max_new_tokens=max_completion_length,
+                    min_new_tokens=min_completion_length,
                     temperature=temperature, top_p=top_p, top_k=top_k,
                     seed=seed + step,
                     prompt_style=prompt_style,
