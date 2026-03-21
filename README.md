@@ -3,7 +3,7 @@
 Multimodal GRPO for video datasets.
 
 - Single-GPU RL using GRPO
-- Compatible with vLLM-based inference workflows on DGX Spark
+- vLLM-enabled inference on DGX Spark
 
 Benchmark snapshots from this codebase:
 
