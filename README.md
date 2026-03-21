@@ -194,23 +194,33 @@ If that happens, the main places to update are:
 
 ## vLLM on DGX Spark
 
-This repo includes repo-local `vLLM` helpers under [scripts/inference/README.md](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/README.md).
+This repo includes Python helpers for OpenAI-compatible multimodal benchmarking with `vLLM`:
 
-Included files:
-
-- [create_vllm_env.sh](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/create_vllm_env.sh): create the local `vLLM` environment for DGX Spark
-- [start_vllm_server.sh](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/start_vllm_server.sh): launch an OpenAI-compatible `vLLM` server for `Qwen3-VL`
-- [stop_vllm_server.sh](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/stop_vllm_server.sh): stop the detached server
 - [smoke_openai_mm.py](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/smoke_openai_mm.py): quick multimodal API smoke test
 - [benchmark_openai_mm.py](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/benchmark_openai_mm.py): benchmark RoboVQA or BridgeV2 over the OpenAI-compatible API
-- [runtime_common.sh](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/runtime_common.sh): shared runtime settings and model/path helpers
 
-Typical setup:
+Typical setup on DGX Spark:
 
 ```bash
-bash scripts/inference/create_vllm_env.sh
-bash scripts/inference/start_vllm_server.sh thinking
+python3 -m venv .venv_vllm_srv
+source .venv_vllm_srv/bin/activate
+pip install -r requirements-vllm-spark.txt
+python -m vllm.entrypoints.openai.api_server \
+  --model Qwen/Qwen3-VL-8B-Thinking \
+  --port 8010 \
+  --host 127.0.0.1 \
+  --gpu-memory-utilization 0.75 \
+  --max-model-len 8192 \
+  --limit-mm-per-prompt '{"image":16}'
+```
+
+Quick check:
+
+```bash
 curl -sS http://127.0.0.1:8010/v1/models
+python3 scripts/inference/smoke_openai_mm.py \
+  --base-url http://127.0.0.1:8010/v1 \
+  --model Qwen/Qwen3-VL-8B-Thinking
 ```
 
 Benchmark-style OpenAI-compatible evaluation:
