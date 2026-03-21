@@ -14,6 +14,10 @@ The checked-in examples default to `Qwen/Qwen3-VL-8B-Thinking`, but the training
 
 BridgeV2 is the main built-in example in this repo.
 
+Dataset reference:
+
+- https://rail-berkeley.github.io/bridgedata/
+
 ### Prepare the local BridgeV2 split
 
 If the BridgeV2 clips already exist locally on your machine, generate the checked JSONL manifests with:
