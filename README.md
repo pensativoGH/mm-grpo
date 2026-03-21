@@ -196,7 +196,7 @@ If that happens, the main places to update are:
 
 This repo includes Python helpers for OpenAI-compatible multimodal benchmarking with `vLLM`:
 
-- [benchmark_openai_compatible_mm.py](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/vllm_inference/vllm_inference_mm.py): benchmark RoboVQA or BridgeV2 over the OpenAI-compatible API
+- [vllm_inference_mm.py](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/vllm_inference/vllm_inference_mm.py): benchmark RoboVQA or BridgeV2 over the OpenAI-compatible API
 
 Typical setup on DGX Spark:
 
