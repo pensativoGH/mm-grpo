@@ -14,9 +14,10 @@ The checked-in examples default to `Qwen/Qwen3-VL-8B-Thinking`, but the training
 
 BridgeV2 is the main built-in example in this repo.
 
-Dataset reference:
+Dataset references:
 
-- https://rail-berkeley.github.io/bridgedata/
+- BridgeData: https://rail-berkeley.github.io/bridgedata/
+- Cosmos-Reason1 RL Dataset: https://huggingface.co/datasets/nvidia/Cosmos-Reason1-RL-Dataset
 
 ### Prepare the local BridgeV2 split
 
