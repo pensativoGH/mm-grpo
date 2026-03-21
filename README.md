@@ -2,6 +2,16 @@
 
 Multimodal GRPO for video datasets.
 
+- Single-GPU RL using GRPO
+- Compatible with vLLM-based inference workflows on DGX Spark
+
+Benchmark snapshots from this codebase:
+
+- RoboVQA, Qwen3-VL-8B-Thinking baseline: 87%
+- RoboVQA, Qwen3-VL-8B-Thinking + GRPO: 93%
+- BridgeV2 baseline: 31%
+- BridgeV2 + GRPO: 46%
+
 Included in this repository:
 
 - `scripts/` for training, evaluation, and data-prep code
