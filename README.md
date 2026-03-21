@@ -15,10 +15,20 @@ Benchmark snapshots from this codebase:
 Included in this repository:
 
 - `scripts/` for training, evaluation, and data-prep code
+- `scripts/inference/` for repo-local `vLLM` serving and benchmarking helpers
 - `configs/` for checked-in experiment configs
 - `requirements.txt` for Python dependencies
+- `requirements-vllm-spark.txt` for the optional DGX Spark `vLLM` runtime env
 
 The checked-in examples default to `Qwen/Qwen3-VL-8B-Thinking`, but the training and evaluation code is not specific to Qwen3-VL 8B. It can be used with other compatible Hugging Face multimodal chat models that work with `AutoModelForImageTextToText`, `AutoProcessor`, and the same letter-based multiple-choice prompting/parsing path.
+
+This repo uses a custom GRPO loop instead of TRL because it needs:
+
+- multimodal video inputs with explicit frame extraction
+- Qwen3-VL-specific generation and chat-template handling
+- custom parser and reward shaping for letter-based answers
+- custom KL computation and LoRA adapter enable/disable flow
+- exact control over rollout batching, trace saving, and eval behavior
 
 ## Running BridgeV2
 
@@ -181,3 +191,31 @@ If that happens, the main places to update are:
 
 - [scripts/data.py](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/data.py)
 - [scripts/parsing.py](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/parsing.py)
+
+## vLLM on DGX Spark
+
+This repo includes a repo-local `vLLM` path under [scripts/inference/README.md](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/README.md).
+
+Typical setup:
+
+```bash
+bash scripts/inference/create_vllm_env.sh
+bash scripts/inference/start_vllm_server.sh thinking
+python3 scripts/inference/smoke_openai_mm.py \
+  --base-url http://127.0.0.1:8010/v1 \
+  --model Qwen/Qwen3-VL-8B-Thinking
+```
+
+Benchmark-style OpenAI-compatible evaluation:
+
+```bash
+python3 scripts/inference/benchmark_openai_mm.py \
+  --base-url http://127.0.0.1:8010/v1 \
+  --model Qwen/Qwen3-VL-8B-Thinking \
+  --jsonl runs/bridgev2_inputs_20260314/bridgev2_benchmark_100.jsonl \
+  --prompt-style bridgev2_action_prediction \
+  --fps 4 \
+  --max-frames 16 \
+  --max-tokens 1024 \
+  --out runs/inference/benchmark_vllm.json
+```
