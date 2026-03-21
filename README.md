@@ -15,7 +15,7 @@ Benchmark snapshots from this codebase:
 Included in this repository:
 
 - `scripts/` for training, evaluation, and data-prep code
-- `scripts/inference/` for repo-local `vLLM` serving and benchmarking helpers
+- `scripts/vllm_inference/` for repo-local `vLLM` serving and benchmarking helpers
 - `configs/` for checked-in experiment configs
 - `requirements.txt` for Python dependencies
 - `requirements-vllm-spark.txt` for the optional DGX Spark `vLLM` runtime env
@@ -196,7 +196,7 @@ If that happens, the main places to update are:
 
 This repo includes Python helpers for OpenAI-compatible multimodal benchmarking with `vLLM`:
 
-- [benchmark_openai_compatible_mm.py](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/benchmark_openai_compatible_mm.py): benchmark RoboVQA or BridgeV2 over the OpenAI-compatible API
+- [benchmark_openai_compatible_mm.py](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/vllm_inference/vllm_inference_mm.py): benchmark RoboVQA or BridgeV2 over the OpenAI-compatible API
 
 Typical setup on DGX Spark:
 
@@ -222,7 +222,7 @@ curl -sS http://127.0.0.1:8010/v1/models
 Benchmark-style OpenAI-compatible evaluation:
 
 ```bash
-python3 scripts/inference/benchmark_openai_compatible_mm.py \
+python3 scripts/vllm_inference/vllm_inference_mm.py \
   --base-url http://127.0.0.1:8010/v1 \
   --model Qwen/Qwen3-VL-8B-Thinking \
   --jsonl runs/bridgev2_inputs_20260314/bridgev2_benchmark_100.jsonl \
