@@ -8,12 +8,49 @@ Included in this repository:
 - `configs/` for checked-in experiment configs
 - `requirements.txt` for Python dependencies
 
-Excluded from version control:
+## Running BridgeV2
 
-- local secrets such as `.env`
-- datasets and cached assets
-- model weights and checkpoints
-- run outputs, logs, smoke-test artifacts, and local runtime wrappers
+BridgeV2 is the main built-in example in this repo.
+
+### Prepare the local BridgeV2 split
+
+If the BridgeV2 clips already exist locally on your machine, generate the checked JSONL manifests with:
+
+```bash
+python scripts/prepare_bridgev2_local_split.py
+```
+
+This creates a local `95/5` split:
+
+- `data/bridgev2_train_228.jsonl`
+- `data/bridgev2_val_12.jsonl`
+
+### Train on BridgeV2
+
+Example:
+
+```bash
+python scripts/train_grpo_base.py \
+  --config configs/bridgev2_grpo_base_mt1024.json \
+  --train-jsonl data/bridgev2_train_228.jsonl \
+  --val-jsonl data/bridgev2_val_12.jsonl \
+  --output-dir runs/bridgev2_run
+```
+
+### Evaluate a BridgeV2 checkpoint
+
+Example:
+
+```bash
+python scripts/eval_local_checkpoint.py \
+  --base-model Qwen/Qwen3-VL-8B-Thinking \
+  --adapter-dir runs/bridgev2_run/adapter_epoch4 \
+  --jsonl runs/bridgev2_inputs_20260314/bridgev2_benchmark_100.jsonl \
+  --prompt-style bridgev2_action_prediction \
+  --enable-thinking \
+  --max-new-tokens 1024 \
+  --out-dir runs/bridgev2_eval
+```
 
 ## Running a custom dataset
 
