@@ -37,3 +37,6 @@ test_run/
 *_smoke*
 smoke_*
 probe*
+
+# Provider-specific eval helpers we do not keep in the standalone repo.
+scripts/*openrouter*.py
