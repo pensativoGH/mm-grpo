@@ -18,7 +18,6 @@ Included in this repository:
 - `scripts/vllm_inference/` for repo-local `vLLM` serving and benchmarking helpers
 - `configs/` for checked-in experiment configs
 - `requirements.txt` for Python dependencies
-- `requirements-vllm-spark.txt` for the optional DGX Spark `vLLM` runtime env
 
 The checked-in examples default to `Qwen/Qwen3-VL-8B-Thinking`, but the training and evaluation code is not specific to Qwen3-VL 8B. It can be used with other compatible Hugging Face multimodal chat models that work with `AutoModelForImageTextToText`, `AutoProcessor`, and the same letter-based multiple-choice prompting/parsing path.
 
@@ -203,7 +202,7 @@ Typical setup on DGX Spark:
 ```bash
 python3 -m venv .venv_vllm_srv
 source .venv_vllm_srv/bin/activate
-pip install -r requirements-vllm-spark.txt
+pip install "vllm>=0.10.0"
 python -m vllm.entrypoints.openai.api_server \
   --model Qwen/Qwen3-VL-8B-Thinking \
   --port 8010 \
