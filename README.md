@@ -196,7 +196,6 @@ If that happens, the main places to update are:
 
 This repo includes Python helpers for OpenAI-compatible multimodal benchmarking with `vLLM`:
 
-- [smoke_openai_mm.py](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/smoke_openai_mm.py): quick multimodal API smoke test
 - [benchmark_openai_mm.py](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/benchmark_openai_mm.py): benchmark RoboVQA or BridgeV2 over the OpenAI-compatible API
 
 Typical setup on DGX Spark:
@@ -218,9 +217,6 @@ Quick check:
 
 ```bash
 curl -sS http://127.0.0.1:8010/v1/models
-python3 scripts/inference/smoke_openai_mm.py \
-  --base-url http://127.0.0.1:8010/v1 \
-  --model Qwen/Qwen3-VL-8B-Thinking
 ```
 
 Benchmark-style OpenAI-compatible evaluation:
