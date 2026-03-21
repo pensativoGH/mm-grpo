@@ -126,6 +126,9 @@ def main() -> int:
     rows: list[dict[str, Any]] = []
     correct = 0
     parse_ok = 0
+    preds_path = out_dir / "preds.jsonl"
+    metrics_path = out_dir / "metrics.json"
+    preds_path.write_text("", encoding="utf-8")
 
     for i, ex in enumerate(examples, start=1):
         frames = extract_frames_fps(ex.video_path, fps=args.fps, max_frames=args.max_frames)
@@ -172,6 +175,22 @@ def main() -> int:
             "raw_text": parsed.raw_text,
         }
         rows.append(row)
+        with preds_path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+        partial_metrics = {
+            "processed": i,
+            "n": len(examples),
+            "accuracy_so_far": (correct / i) if i else 0.0,
+            "parse_ok_rate_so_far": (parse_ok / i) if i else 0.0,
+            "correct_so_far": correct,
+            "parse_ok_so_far": parse_ok,
+            "base_model": args.base_model,
+            "adapter_dir": args.adapter_dir or "",
+            "fps": args.fps,
+            "max_frames": args.max_frames,
+            "prompt_style": args.prompt_style,
+        }
+        metrics_path.write_text(json.dumps(partial_metrics, indent=2) + "\n", encoding="utf-8")
         print(
             f"[{i}/{len(examples)}] id={ex.id} gt={ex.answer_letter} pred={parsed.pred_answer} "
             f"correct={is_correct} parse_ok={ok}",
@@ -191,10 +210,7 @@ def main() -> int:
         "max_frames": args.max_frames,
         "prompt_style": args.prompt_style,
     }
-    (out_dir / "preds.jsonl").write_text(
-        "\n".join(json.dumps(r, ensure_ascii=False) for r in rows) + "\n", encoding="utf-8"
-    )
-    (out_dir / "metrics.json").write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
+    metrics_path.write_text(json.dumps(metrics, indent=2) + "\n", encoding="utf-8")
     print(json.dumps(metrics, indent=2), flush=True)
     return 0
 
