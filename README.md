@@ -22,7 +22,7 @@ Included in this repository:
 
 The checked-in examples default to `Qwen/Qwen3-VL-8B-Thinking`, but the training and evaluation code is not specific to Qwen3-VL 8B. It can be used with other compatible Hugging Face multimodal chat models that work with `AutoModelForImageTextToText`, `AutoProcessor`, and the same letter-based multiple-choice prompting/parsing path.
 
-This repo uses a custom GRPO loop instead of TRL because it needs:
+This repository includes:
 
 - multimodal video inputs with explicit frame extraction
 - Qwen3-VL-specific generation and chat-template handling
