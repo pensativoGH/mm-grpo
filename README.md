@@ -1,12 +1,15 @@
 # mm-grpo
 
-Standalone GRPO base training code extracted from `robovqa-grpo-base`.
+1. Standalone GRPO base training code extracted from `robovqa-grpo-base`.
+2. Multimodal GRPO for video datasets.
 
 Included in this repository:
 
 - `scripts/` for training, evaluation, and data-prep code
 - `configs/` for checked-in experiment configs
 - `requirements.txt` for Python dependencies
+
+The checked-in examples default to `Qwen/Qwen3-VL-8B-Thinking`, but the training and evaluation code is not specific to Qwen3-VL 8B. It can be used with other compatible Hugging Face multimodal chat models that work with `AutoModelForImageTextToText`, `AutoProcessor`, and the same letter-based multiple-choice prompting/parsing path.
 
 ## Running BridgeV2
 
