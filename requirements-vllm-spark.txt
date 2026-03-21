@@ -1,0 +1,4 @@
+# Repo-side vLLM runtime dependencies for DGX Spark.
+# Base repo dependencies remain in requirements.txt.
+-r requirements.txt
+vllm>=0.10.0

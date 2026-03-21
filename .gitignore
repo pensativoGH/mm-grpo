@@ -5,6 +5,7 @@
 !.gitignore
 !README.md
 !requirements.txt
+!requirements-vllm-spark.txt
 
 # Source code.
 !scripts/
@@ -37,6 +38,7 @@ test_run/
 *_smoke*
 smoke_*
 probe*
+scripts/inference/smoke_openai_mm.py
 
 # Provider-specific eval helpers we do not keep in the standalone repo.
 scripts/*openrouter*.py

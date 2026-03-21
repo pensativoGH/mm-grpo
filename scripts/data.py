@@ -85,7 +85,8 @@ def build_system_prompt(prompt_style: str = "robovqa_06a") -> str:
     if style in {"bridgev2_action", "bridgev2_action_prediction"}:
         return (
             "You are a robot action prediction assistant. "
-            "Infer the most plausible next immediate robot action from the video frames and answer with only the option letter."
+            "Infer the most plausible next immediate robot action from the video frames. "
+            "Return the final answer using exactly this format: <answer>LETTER</answer>."
         )
     return "You are a helpful assistant."
 
@@ -108,7 +109,7 @@ def build_user_prompt(
             "Treat each option as a candidate low-level control action, and choose the single best next step.\n\n"
             f"{question_text}\n\n"
             f"Options: {options_str}\n\n"
-            f"Answer with only the letter ({answer_letters})."
+            f"Respond with exactly one tagged answer in the form <answer>LETTER</answer>, where LETTER is one of {answer_letters}."
         )
     return (
         f"These are {n_frames} frames from a video shown in chronological order.\n\n"

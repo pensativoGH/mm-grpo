@@ -201,9 +201,7 @@ Typical setup:
 ```bash
 bash scripts/inference/create_vllm_env.sh
 bash scripts/inference/start_vllm_server.sh thinking
-python3 scripts/inference/smoke_openai_mm.py \
-  --base-url http://127.0.0.1:8010/v1 \
-  --model Qwen/Qwen3-VL-8B-Thinking
+curl -sS http://127.0.0.1:8010/v1/models
 ```
 
 Benchmark-style OpenAI-compatible evaluation:
