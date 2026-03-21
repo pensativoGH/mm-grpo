@@ -19,19 +19,6 @@ Dataset references:
 - BridgeData: https://rail-berkeley.github.io/bridgedata/
 - Cosmos-Reason1 RL Dataset: https://huggingface.co/datasets/nvidia/Cosmos-Reason1-RL-Dataset
 
-### Prepare the local BridgeV2 split
-
-If the BridgeV2 clips already exist locally on your machine, generate the checked JSONL manifests with:
-
-```bash
-python scripts/prepare_bridgev2_local_split.py
-```
-
-This creates a local `95/5` split:
-
-- `data/bridgev2_train_228.jsonl`
-- `data/bridgev2_val_12.jsonl`
-
 ### Train on BridgeV2
 
 Example:
