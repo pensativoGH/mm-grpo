@@ -32,3 +32,8 @@ test_run/
 *.ckpt
 *.tar
 *.zip
+
+# Local smoke/debug artifacts.
+*_smoke*
+smoke_*
+probe*

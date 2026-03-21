@@ -13,4 +13,4 @@ Excluded from version control:
 - local secrets such as `.env`
 - datasets and cached assets
 - model weights and checkpoints
-- run outputs, logs, and smoke-test artifacts
+- run outputs, logs, smoke-test artifacts, and local runtime wrappers
