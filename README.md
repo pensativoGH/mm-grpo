@@ -1,7 +1,6 @@
 # mm-grpo
 
-1. Standalone GRPO base training code extracted from `robovqa-grpo-base`.
-2. Multimodal GRPO for video datasets.
+Multimodal GRPO for video datasets.
 
 Included in this repository:
 
