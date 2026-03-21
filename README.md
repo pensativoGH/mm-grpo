@@ -59,6 +59,27 @@ python scripts/eval_local_checkpoint.py \
   --out-dir runs/bridgev2_eval
 ```
 
+
+## Running RoboVQA
+
+RoboVQA is also supported as a built-in dataset/task setup.
+
+### Train on RoboVQA
+
+Example:
+
+```bash
+python scripts/train_grpo_base.py   --config configs/robovqa_grpo_base.json   --train-jsonl /path/to/robovqa_train.jsonl   --val-jsonl /path/to/robovqa_val.jsonl   --output-dir runs/robovqa_run
+```
+
+### Evaluate a RoboVQA checkpoint
+
+Example:
+
+```bash
+python scripts/eval_local_checkpoint.py   --base-model Qwen/Qwen3-VL-8B-Thinking   --adapter-dir runs/robovqa_run/adapter_epoch4   --jsonl /path/to/robovqa_test.jsonl   --prompt-style robovqa_06a   --enable-thinking   --max-new-tokens 64   --out-dir runs/robovqa_eval
+```
+
 ## Running a custom dataset
 
 This codebase is generic for video multiple-choice datasets that follow the same JSONL schema used by BridgeV2 and RoboVQA.
