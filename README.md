@@ -199,14 +199,16 @@ This repo includes Python helpers for OpenAI-compatible multimodal benchmarking 
 
 Typical setup on DGX Spark:
 
+Current examples: `VLLM_HOST="127.0.0.1"`, `VLLM_PORT="8010"`
+
 ```bash
 python3 -m venv .venv_vllm_srv
 source .venv_vllm_srv/bin/activate
 pip install "vllm>=0.10.0"
 python -m vllm.entrypoints.openai.api_server \
   --model Qwen/Qwen3-VL-8B-Thinking \
-  --port 8010 \
-  --host 127.0.0.1 \
+  --port ${VLLM_PORT} \
+  --host ${VLLM_HOST} \
   --gpu-memory-utilization 0.75 \
   --max-model-len 8192 \
   --limit-mm-per-prompt '{"image":16}'
