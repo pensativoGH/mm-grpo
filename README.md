@@ -194,7 +194,16 @@ If that happens, the main places to update are:
 
 ## vLLM on DGX Spark
 
-This repo includes a repo-local `vLLM` path under [scripts/inference/README.md](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/README.md).
+This repo includes repo-local `vLLM` helpers under [scripts/inference/README.md](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/README.md).
+
+Included files:
+
+- [create_vllm_env.sh](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/create_vllm_env.sh): create the local `vLLM` environment for DGX Spark
+- [start_vllm_server.sh](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/start_vllm_server.sh): launch an OpenAI-compatible `vLLM` server for `Qwen3-VL`
+- [stop_vllm_server.sh](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/stop_vllm_server.sh): stop the detached server
+- [smoke_openai_mm.py](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/smoke_openai_mm.py): quick multimodal API smoke test
+- [benchmark_openai_mm.py](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/benchmark_openai_mm.py): benchmark RoboVQA or BridgeV2 over the OpenAI-compatible API
+- [runtime_common.sh](/home/pensativo/code/MME-Benchmark/robovqa-grpo-base-main/scripts/inference/runtime_common.sh): shared runtime settings and model/path helpers
 
 Typical setup:
 
