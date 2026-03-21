@@ -87,12 +87,6 @@ def build_system_prompt(prompt_style: str = "robovqa_06a") -> str:
             "You are a robot action prediction assistant. "
             "Infer the most plausible next immediate robot action from the video frames and answer with only the option letter."
         )
-    if style in {"robofail", "robofail_binary", "robofail_success"}:
-        return (
-            "You are a robot task-progress evaluator. "
-            "Use the video frames and the provided answer options to decide the correct judgment, "
-            "and answer with only the option letter."
-        )
     return "You are a helpful assistant."
 
 
@@ -112,17 +106,6 @@ def build_user_prompt(
             f"These are {n_frames} frames from a robot video shown in chronological order.\n\n"
             "Your task is to predict the most plausible next immediate robot action given the partial execution shown so far.\n"
             "Treat each option as a candidate low-level control action, and choose the single best next step.\n\n"
-            f"{question_text}\n\n"
-            f"Options: {options_str}\n\n"
-            f"Answer with only the letter ({answer_letters})."
-        )
-    if style in {"robofail", "robofail_binary", "robofail_success"}:
-        return (
-            f"These are {n_frames} frames from a robot video shown in chronological order.\n\n"
-            "Determine which provided option best answers the question about task progress, subtask success, "
-            "task completion, or feasibility.\n"
-            "Do not assume that A always means yes or B always means no. "
-            "Use the option texts exactly as given for this example.\n\n"
             f"{question_text}\n\n"
             f"Options: {options_str}\n\n"
             f"Answer with only the letter ({answer_letters})."

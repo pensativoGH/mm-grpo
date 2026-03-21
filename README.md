@@ -99,9 +99,6 @@ If `video_path` is already an existing absolute path, it is used directly. Other
 The built-in prompt styles are:
 
 - `bridgev2_action_prediction`
-- `robofail`
-- `robofail_binary`
-- `robofail_success`
 - default fallback: `robovqa_06a`
 
 For a new dataset, choose the closest existing prompt style. If your task is still multiple-choice video QA with answer letters, you usually do not need code changes.
