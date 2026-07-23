@@ -58,6 +58,8 @@ def _build_payload(
     top_p: float,
     top_k: int,
 ) -> dict[str, Any]:
+    # Match the local eval message structure more closely: image placeholders
+    # first, then the textual prompt.
     content = [{"type": "image_url", "image_url": {"url": url}} for url in image_urls]
     content.append({"type": "text", "text": prompt_text})
     payload = {
@@ -65,8 +67,14 @@ def _build_payload(
         "stream": True,
         "max_tokens": max_tokens,
         "messages": [
-            {"role": "system", "content": system_text},
-            {"role": "user", "content": content},
+            {
+                "role": "system",
+                "content": system_text,
+            },
+            {
+                "role": "user",
+                "content": content,
+            },
         ],
     }
     do_sample = float(temperature) > 0.0
@@ -267,9 +275,9 @@ def main() -> int:
     ap.add_argument("--jsonl", default="data/bridgev2_val_12.jsonl")
     ap.add_argument("--video-root", default=None)
     ap.add_argument("--n", type=int, default=5)
-    ap.add_argument("--fps", type=int, default=4)
-    ap.add_argument("--max-frames", type=int, default=16)
-    ap.add_argument("--max-tokens", type=int, default=1024)
+    ap.add_argument("--fps", type=int, default=1)
+    ap.add_argument("--max-frames", type=int, default=8)
+    ap.add_argument("--max-tokens", type=int, default=64)
     ap.add_argument("--timeout-s", type=int, default=300)
     ap.add_argument("--api-key", default="EMPTY")
     ap.add_argument("--frame-cache-root", default="runs/inference/frame_cache")
